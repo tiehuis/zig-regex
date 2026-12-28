@@ -143,6 +143,34 @@ test "regex captures" {
     debug.assert(mem.eql(u8, "0123", caps.sliceAt(1).?));
 }
 
+test "regex captures - group left unset by a failed branch" {
+    var r = try Regex.compile(std.testing.allocator, "(a)(b)*(c)");
+    defer r.deinit();
+
+    var caps = (try r.captures("ac")).?;
+    defer caps.deinit();
+
+    try std.testing.expectEqualStrings("a", caps.sliceAt(1).?);
+    try std.testing.expect(caps.boundsAt(2) == null);
+    try std.testing.expectEqualStrings("c", caps.sliceAt(3).?);
+}
+
+test "regex captures - optional groups that do not participate" {
+    var r = try Regex.compile(std.testing.allocator, "^(([a-z]+)*(:[a-z]+)*@)?(([a-z]+))(:[\\d]+)*$");
+    defer r.deinit();
+
+    var caps = (try r.captures("testuser@localhost:2222")).?;
+    defer caps.deinit();
+
+    for (0..caps.len()) |i| {
+        _ = caps.sliceAt(i);
+    }
+    try std.testing.expectEqualStrings("testuser@", caps.sliceAt(1).?);
+    try std.testing.expect(caps.boundsAt(3) == null);
+    try std.testing.expectEqualStrings("localhost", caps.sliceAt(4).?);
+    try std.testing.expectEqualStrings(":2222", caps.sliceAt(6).?);
+}
+
 test "regex memory leaks" {
     const allocator = std.testing.allocator;
 
