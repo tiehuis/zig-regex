@@ -18,8 +18,8 @@ const Input = @import("input.zig").Input;
 const SaveRestore = struct {
     // slot position to restore
     slot: usize,
-    // position to store in slot
-    last_pos: usize,
+    // position to store in slot (null if the slot was unset)
+    last_pos: ?usize,
 };
 
 const Thread = struct {
@@ -145,16 +145,15 @@ pub const VmBacktrack = struct {
 
                     // We can save an existing match by creating a job which will run on this thread
                     // failing. This will reset to the old match before any subsequent splits in
-                    // this thread.
-                    if (state.slots.items[slot]) |last_pos| {
-                        const job = Job{
-                            .SaveRestore = SaveRestore{
-                                .slot = slot,
-                                .last_pos = last_pos,
-                            },
-                        };
-                        try state.jobs.append(job);
-                    }
+                    // this thread. The old value may be unset (null), which must be restored too
+                    // otherwise a failed branch leaves a stale capture start behind.
+                    const job = Job{
+                        .SaveRestore = SaveRestore{
+                            .slot = slot,
+                            .last_pos = state.slots.items[slot],
+                        },
+                    };
+                    try state.jobs.append(job);
 
                     state.slots.items[slot] = input.byte_pos;
                 },
